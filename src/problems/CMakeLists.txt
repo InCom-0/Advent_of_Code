@@ -304,3 +304,20 @@ target_compile_features(AOC_2025 PRIVATE cxx_std_26)
 if(USING_LIBSTDCXX)
 	target_link_libraries(AOC_2025 PRIVATE "-lstdc++exp")
 endif()
+
+file(GLOB_RECURSE AOC_2026_SRC
+	CONFIGURE_DEPENDS
+	"${CMAKE_CURRENT_SOURCE_DIR}/AOC_2026/AOC_*_day_*.cpp"
+)
+# set(AOC_2026_SRC
+# 	AOC_2026_day_1.cpp
+# )
+# list(TRANSFORM AOC_2026_SRC PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/AOC_2026/)
+add_library(AOC_2026 ${AOC_2026_SRC})
+target_include_directories(AOC_2026
+	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/AOC_2026/include
+)
+target_compile_features(AOC_2026 PRIVATE cxx_std_26)
+if(USING_LIBSTDCXX)
+	target_link_libraries(AOC_2026 PRIVATE "-lstdc++exp")
+endif()
