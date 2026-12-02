@@ -41,8 +41,6 @@ day1_2(std::string dataFile) {
     return std::ranges::fold_left(std::views::filter(indices, [&](auto const &ind) { return track[ind] != 0uz; }) |
                                       std::views::take(3),
                                   1uz, std::multiplies{});
-
-    return 0uz;
 }
 
 } // namespace AOC2026

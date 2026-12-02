@@ -85,7 +85,7 @@ struct List {
         if (left.vals.size() != right.vals.size()) { return left.vals.size() < right.vals.size(); }
         return std::nullopt;
     }
-    
+
     static constexpr bool
     compRAW(List const &left, List const &right) {
         if (auto res = comp(left, right)) { return res.value(); }
