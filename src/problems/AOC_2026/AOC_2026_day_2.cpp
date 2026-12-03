@@ -42,7 +42,6 @@ day2_2(std::string dataFile) {
 
     std::string const   colors{"roygbv"};
     std::vector<size_t> existingIDs;
-    std::vector<size_t> skips{};
 
     for (size_t i = 1uz; char const c : std::views::drop(colors, 1)) {
         if (std::ranges::find(input, c) != input.end()) { existingIDs.push_back(i); }
@@ -50,9 +49,8 @@ day2_2(std::string dataFile) {
     }
     existingIDs.push_back(colors.size());
 
-    auto rrr = std::views::pairwise(existingIDs);
-    for (auto [end, start] : rrr) { skips.push_back((start - end)); }
-
+    auto skips = std::views::pairwise(existingIDs) |
+                 std::views::transform([](auto const &pr) { return std::get<1>(pr) - std::get<0>(pr); });
 
     return (input.size() * colors.size()) - std::ranges::fold_left(skips, 0uz, std::plus{});
 }
