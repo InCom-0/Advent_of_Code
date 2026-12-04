@@ -29,7 +29,7 @@ day14_0(std::string dataFile) {
             return init;
         });
 
-    auto res = std::make_tuple(maxR + 2, maxC + 10'000, std::vector<char>((maxC + 10'000) * (maxR + 2), '.'));
+    auto res = std::make_tuple(maxR + 2, maxC + 10'000, std::vector<char>((maxR + 2) * (maxC + 10'000), '.'));
     incstd::polyfills::mdspan spnView(std::get<2>(res).data(), maxR + 1, maxC + 10'000);
 
     for (auto const &piLine : parsedInput) {
@@ -64,7 +64,7 @@ day14_1(std::string dataFile) {
         spnView[sandGrain.first, sandGrain.second] = 'o';
 
         while (true) {
-            auto const [row, col] = sandGrain;
+            auto const &[row, col] = sandGrain;
             if (row == rows - 1 || col == cols - 1) { return false; }
 
             bool const down = spnView[row + 1, col] == '.';
@@ -102,6 +102,7 @@ day14_2(std::string dataFile) {
     incstd::polyfills::mdspan spnView(map.data(), rows, cols);
 
     auto simulateOneGrain = [&](std::pair<int, int> sandGrain) -> bool {
+        if (spnView[sandGrain.first, sandGrain.second] == 'o') { return false; }
         spnView[sandGrain.first, sandGrain.second] = 'o';
 
         while (true) {
@@ -119,10 +120,7 @@ day14_2(std::string dataFile) {
             int const goLeft  = ! down & left;
             int const goRight = ! down & ! left & right;
 
-            if (! (down | goLeft | goRight)) {
-                if (row == 0 && col == 500 + 10'000) { return false; }
-                else { return true; }
-            }
+            if (! (down | goLeft | goRight)) { return true; }
 
             int const nextCol = col + goRight - goLeft;
             std::swap(spnView[row, col], spnView[row + 1, nextCol]);
@@ -132,7 +130,7 @@ day14_2(std::string dataFile) {
     };
 
     constexpr auto startPos = std::make_pair(0, 500 + 10'000);
-    size_t         accu{1uz};
+    size_t         accu{};
     while (simulateOneGrain(startPos)) { accu++; }
 
 RET:
