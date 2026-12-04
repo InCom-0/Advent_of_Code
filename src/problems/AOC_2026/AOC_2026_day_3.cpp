@@ -10,15 +10,15 @@ namespace AOC2026 {
 auto
 day3_0(std::string dataFile) {
     auto any_ctre = ctre::search<R"(.+)">;
-    auto input    = incom::aoc::parseInputUsingCTRE::processFile(dataFile, any_ctre).front();
-
-    return std::vector(std::from_range, std::views::transform(input, [](auto const &inpLine) {
-                           return std::views::enumerate(inpLine) |
-                                  std::views::filter([](auto const &pr) { return std::get<1>(pr) == '#'; }) |
-                                  std::views::transform(
-                                      [](auto const &pr2) { return static_cast<size_t>(std::get<0>(pr2)); }) |
-                                  std::ranges::to<std::vector>();
-                       }));
+    return std::vector(
+        std::from_range,
+        std::views::transform(
+            incom::aoc::parseInputUsingCTRE::processFile(dataFile, any_ctre).front(), [](auto const &inpLine) {
+                return std::views::enumerate(inpLine) |
+                       std::views::filter([](auto const &pr) { return std::get<1>(pr) == '#'; }) |
+                       std::views::transform([](auto const &pr2) { return static_cast<size_t>(std::get<0>(pr2)); }) |
+                       std::ranges::to<std::vector>();
+            }));
 }
 
 std::size_t
