@@ -53,7 +53,7 @@ day4_1(std::string dataFile) {
 std::size_t
 day4_2(std::string dataFile) {
     auto const input = std::views::join(day4_0(dataFile)) | std::ranges::to<std::vector>();
-    
+
     auto chunksSzToTry = std::views::iota(1uz, input.size() + 1);
 
     auto iter = std::ranges::find_if(chunksSzToTry, [&](auto const &chunkToVer) {
@@ -61,11 +61,9 @@ day4_2(std::string dataFile) {
                             char   lastChar = '?';
                             size_t difCount{};
                             for (auto const &c : std::views::drop(input, skip) | std::views::stride(chunkToVer)) {
-                                if (c != '?') {
-                                    if (c != lastChar) {
-                                        difCount++;
-                                        lastChar = c;
-                                    }
+                                if (c != '?' && c != lastChar) {
+                                    difCount++;
+                                    lastChar = c;
                                 }
                             }
                             if (difCount > 1) { return false; }
