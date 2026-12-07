@@ -25,9 +25,9 @@ day4_1(std::string dataFile);
 std::size_t
 day4_2(std::string dataFile);
 
-std::string
+std::size_t
 day5_1(std::string dataFile);
-std::string
+std::size_t
 day5_2(std::string dataFile);
 
 std::size_t
