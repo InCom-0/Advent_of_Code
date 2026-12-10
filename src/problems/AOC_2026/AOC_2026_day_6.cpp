@@ -2,16 +2,123 @@
 #include <algorithm>
 #include <ankerl/unordered_dense.h>
 #include <concepts>
+#include <cstddef>
+#include <functional>
 #include <incom_commons.hpp>
 #include <incstd/core/matrix.hpp>
 #include <iterator>
+#include <limits>
 #include <optional>
+#include <ranges>
+#include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 
 namespace AOC2026 {
 
 namespace {
+
+template <typename Matrix>
+concept MutableMatrixRange =
+    std::copyable<Matrix> && std::ranges::forward_range<Matrix> &&
+    std::is_lvalue_reference_v<std::ranges::range_reference_t<Matrix>> &&
+    std::ranges::bidirectional_range<std::ranges::range_reference_t<Matrix>> &&
+    std::permutable<std::ranges::iterator_t<std::ranges::range_reference_t<Matrix>>>;
+
+template <typename Matrix>
+concept ComparableMatrixRange =
+    std::ranges::forward_range<Matrix const> &&
+    std::ranges::input_range<std::ranges::range_reference_t<Matrix const>> &&
+    std::indirectly_comparable<std::ranges::iterator_t<std::ranges::range_reference_t<Matrix const>>,
+                               std::ranges::iterator_t<std::ranges::range_reference_t<Matrix const>>,
+                               std::ranges::equal_to>;
+
+struct RotateMatrixLeft {
+    template <typename Matrix>
+    requires std::ranges::sized_range<Matrix> && std::ranges::forward_range<Matrix const> &&
+             std::ranges::sized_range<std::ranges::range_reference_t<Matrix const>> &&
+             requires(Matrix &matrix) { incstd::matrix::matrixRotateLeft(matrix); }
+    void operator()(Matrix &matrix) const {
+        auto const size = std::ranges::size(matrix);
+        if (std::ranges::any_of(std::as_const(matrix), [size](auto &&row) { return std::ranges::size(row) != size; })) {
+            throw std::invalid_argument("The default matrix rotation requires a square matrix");
+        }
+        if (std::cmp_greater(size, std::numeric_limits<int>::max() - 1)) {
+            throw std::length_error("Matrix is too large for the default rotation");
+        }
+        if (size > 1) { incstd::matrix::matrixRotateLeft(matrix); }
+    }
+};
+
+// Matrix copies must own independent elements; rotate must perform one quarter-turn in place.
+template <bool Unique, MutableMatrixRange Matrix, typename Rotate = RotateMatrixLeft>
+requires std::movable<Rotate> && std::invocable<Rotate &, Matrix &> &&
+         (!Unique || ComparableMatrixRange<Matrix>)
+class MatrixOrientationsView : public std::ranges::view_interface<MatrixOrientationsView<Unique, Matrix, Rotate>> {
+    Matrix matrix_;
+    [[no_unique_address]] Rotate rotate_;
+
+    class Iterator {
+        MatrixOrientationsView *parent_;
+        Matrix                  current_;
+        std::vector<Matrix>     seen_;
+        std::size_t             orientation_{};
+
+        static bool
+        sameMatrix(Matrix const &left, Matrix const &right) requires ComparableMatrixRange<Matrix> {
+            return std::ranges::equal(left, right, [](auto &&leftRow, auto &&rightRow) {
+                return std::ranges::equal(leftRow, rightRow);
+            });
+        }
+
+    public:
+        using value_type        = Matrix;
+        using difference_type   = std::ptrdiff_t;
+        using iterator_concept  = std::input_iterator_tag;
+
+        Iterator(MatrixOrientationsView &parent) : parent_(&parent), current_(parent.matrix_) {
+            if constexpr (Unique) { seen_.push_back(current_); }
+        }
+
+        Matrix const &operator*() const { return current_; }
+
+        Iterator &operator++() {
+            do {
+                ++orientation_;
+                if (orientation_ == 8) { break; }
+                if (orientation_ == 4) {
+                    for (auto &row : current_) { std::ranges::reverse(row); }
+                } else {
+                    std::invoke(parent_->rotate_, current_);
+                }
+                if constexpr (Unique) {
+                    if (std::ranges::any_of(seen_, [&](Matrix const &previous) {
+                            return sameMatrix(previous, current_);
+                        })) {
+                        continue;
+                    }
+                    seen_.push_back(current_);
+                }
+                break;
+            } while (true);
+            return *this;
+        }
+
+        void operator++(int) { ++*this; }
+
+        friend bool operator==(Iterator const &it, std::default_sentinel_t) { return it.orientation_ == 8; }
+    };
+
+public:
+    explicit MatrixOrientationsView(Matrix matrix, Rotate rotate = {})
+        : matrix_(std::move(matrix)), rotate_(std::move(rotate)) {}
+
+    Iterator begin() { return Iterator{*this}; }
+    std::default_sentinel_t end() const { return {}; }
+};
 
 template <std::ranges::input_range Range, typename Projection = std::identity,
           typename ReverseProjection = std::identity>
@@ -214,11 +321,11 @@ day6_2(std::string dataFile) {
                (oneRight.first - oneLeft.first == otherRight.first - otherLeft.first);
     };
 
-    auto getLoc = [&](size_t const &toFind) -> std::optional<std::pair<size_t, size_t>> {
+    auto getLoc = [](auto const &orientedMap, size_t const &toFind) -> std::optional<std::pair<size_t, size_t>> {
         std::optional<std::pair<size_t, size_t>> res{};
-        for (size_t r{}; r < map.size(); ++r) {
-            for (size_t c{}; c < map.at(r).size(); ++c) {
-                if (map[r].at(c) == toFind) {
+        for (size_t r{}; r < orientedMap.size(); ++r) {
+            for (size_t c{}; c < orientedMap.at(r).size(); ++c) {
+                if (orientedMap[r].at(c) == toFind) {
                     res = {r, c};
                     goto RET;
                 }
@@ -230,16 +337,16 @@ day6_2(std::string dataFile) {
 
     auto const locToFind = *std::ranges::max_element(joinedVisi, std::less{});
 
-    auto verify = [&]() {
+    auto verify = [&](auto const &orientedMap) {
         std::optional<std::pair<size_t, size_t>> res{};
 
-        auto loc_0 = getLoc(0uz);
-        auto loc_1 = getLoc(1uz);
-        auto loc_2 = getLoc(2uz);
+        auto loc_0 = getLoc(orientedMap, 0uz);
+        auto loc_1 = getLoc(orientedMap, 1uz);
+        auto loc_2 = getLoc(orientedMap, 2uz);
 
         if (isSameDist(loc_0.value(), loc_1.value(), toVerify[0], toVerify[1]) &&
             isSameDist(loc_1.value(), loc_2.value(), toVerify[1], toVerify[2])) {
-            res = getLoc(locToFind);
+            res = getLoc(orientedMap, locToFind);
 
             res->first  += toVerify[0].first - loc_0.value().first;
             res->second += toVerify[0].second - loc_0.value().second;
@@ -251,18 +358,9 @@ day6_2(std::string dataFile) {
     auto execVersionVerify = [&]() {
         std::optional<std::pair<size_t, size_t>> res{};
 
-        if (res = verify(); res.has_value()) { goto RET; }
-        for (size_t i{}; i < 3uz; ++i) {
-            incstd::matrix::matrixRotateLeft(map);
-            if (res = verify(); res.has_value()) { goto RET; }
+        for (auto const &orientedMap : MatrixOrientationsView<true, decltype(map)>{map}) {
+            if (res = verify(orientedMap); res.has_value()) { break; }
         }
-        for (auto &mapLine : map) { std::ranges::reverse(mapLine); }
-
-        if (res = verify(); res.has_value()) { goto RET; }
-        for (size_t i{}; i < 3uz; ++i) {
-            if (res = verify(); res.has_value()) { goto RET; }
-        }
-    RET:
         return res;
     };
 
