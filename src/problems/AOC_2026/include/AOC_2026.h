@@ -40,9 +40,9 @@ day7_1(std::string dataFile);
 std::string
 day7_2(std::string dataFile);
 
-std::size_t
+std::string
 day8_1(std::string dataFile);
-std::size_t
+std::string
 day8_2(std::string dataFile);
 
 std::size_t
